@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚡ Gestione Ricarica Aziendale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0; }
+    .app { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .header h1 { font-size: 1.5rem; margin: 0; display: flex; align-items: center; gap: 10px; }
+    .header .badge { background: var(--primary); color: white; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .stat-card .label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.8rem; font-weight: 700; color: var(--text); }
+    .stat-card .trend { font-size: 0.8rem; margin-top: 4px; }
+    .trend.up { color: var(--primary); }
+    .trend.down { color: var(--danger); }
+    .main-grid { display: grid; grid-template-columns: 1fr 380px; gap: 24px; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--card); border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; }
+    .panel-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .panel-header h2 { font-size: 1rem; margin: 0; font-weight: 600; }
+    .panel-body { padding: 20px; }
+    .spot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+    .spot { background: #f1f5f9; border-radius: 10px; padding: 14px; text-align: center; cursor: pointer; transition: all 0.2s; border: 2px solid transparent; position: relative; }
+    .spot:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .spot.free { border-color: var(--primary); background: #ecfdf5; }
+    .spot.occupied { border-color: var(--danger); background: #fef2f2; }
+    .spot.charging { border-color: var(--warning); background: #fffbeb; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+    .spot-id { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+    .spot-status { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+    .spot-status.free { color: var(--primary-dark); }
+    .spot-status.occupied { color: var(--danger); }
+    .spot-status.charging { color: #b45309; }
+    .spot-user { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+    .spot-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+    .queue-list { display: flex; flex-direction: column; gap: 10px; }
+    .queue-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8fafc; border-radius: 8px; border-left: 3px solid var(--primary); }
+    .queue-item .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+    .queue-item .info { flex: 1; }
+    .queue-item .name { font-weight: 600; font-size: 0.9rem; }
+    .queue-item .meta { font-size: 0.75rem; color: var(--text-muted); }
+    .queue-item .wait { font-size: 0.8rem; font-weight: 600; color: var(--primary); white-space: nowrap; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: none; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 100; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--card); border-radius: 16px; width: 90%; max-width: 420px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .modal h3 { margin: 0 0 16px 0; font-size: 1.1rem; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); text-transform: uppercase; }
+    .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; font-family: inherit; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+    .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #f8fafc; border-radius: 8px; font-size: 0.85rem; }
+    .history-item .time { color: var(--text-muted); font-size: 0.75rem; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+    .tab { padding: 8px 16px; border-radius: 8px; border: none; background: transparent; color: var(--text-muted); font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .tab.active { background: var(--primary); color: white; }
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: white; padding: 12px 20px; border-radius: 10px; font-size: 0.9rem; box-shadow: 0 10px 30px rgba(0,0,0,0.2); transform: translateY(100px); opacity: 0; transition: all 0.3s; z-index: 200; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.9rem; }
+    .progress-bar { height: 4px; background: #e2e8f0; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+    .progress-bar .fill { height: 100%; background: var(--primary); border-radius: 2px; transition: width 0.5s; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>⚡ Gestione Ricarica Aziendale</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge" id="liveTime">--:--</span>
+        <button class="btn btn-primary" onclick="openModal()">+ Nuova Sessione</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="label">Postazioni Libere</div>
+        <div class="value" id="statFree">0</div>
+        <div class="trend up">Disponibili ora</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">In Ricarica</div>
+        <div class="value" id="statCharging">0</div>
+        <div class="trend up">Attive</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">In Attesa</div>
+        <div class="value" id="statQueue">0</div>
+        <div class="trend down">Coda</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Efficienza Oggi</div>
+        <div class="value" id="statEff">0%</div>
+        <div class="trend up">Rotazione</div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div>
+        <div class="panel">
+          <div class="panel-header">
+            <h2>🔌 Postazioni Ricarica</h2>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-outline btn-sm" onclick="filterSpots('all')">Tutte</button>
+              <button class="btn btn-outline btn-sm" onclick="filterSpots('free')">Libere</button>
+              <button class="btn btn-outline btn-sm" onclick="filterSpots('occupied')">Occupate</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="spot-grid" id="spotGrid"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:24px;">
+          <div class="panel-header">
+            <h2>📜 Cronologia Sessioni</h2>
+            <button class="btn btn-outline btn-sm" onclick="clearHistory()">Svuota</button>
+          </div>
+          <div class="panel-body">
+            <div class="history-list" id="historyList">
+              <div class="empty-state">Nessuna sessione registrata</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <div class="panel-header">
+            <h2>🚗 Coda di Attesa</h2>
+            <button class="btn btn-primary btn-sm" onclick="addToQueue()">+ Aggiungi</button>
+          </div>
+          <div class="panel-body">
+            <div class="queue-list" id="queueList">
+              <div class="empty-state">Nessuno in attesa</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:24px;">
+          <div class="panel-header">
+            <h2>⚙️ Regole di Rotazione</h2>
+          </div>
+          <div class="panel-body" style="font-size:0.85rem;line-height:1.6;color:var(--text-muted);">
+            <p><strong>1.</strong> Max <strong>4 ore</strong> per sessione per garantire rotazione.</p>
+            <p><strong>2.</strong> Priorità alla <strong>coda di attesa</strong> quando si libera una postazione.</p>
+            <p><strong>3.</strong> Notifica automatica al dipendente quando è il suo turno.</p>
+            <p><strong>4.</strong> Prenotazione giornaliera: max <strong>1 slot</strong> per persona.</p>
+            <p><strong>5.</strong> Postazioni non prenotabili oltre le <strong>18:00</strong> del giorno stesso.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h3>🔌 Avvia Sessione Ricarica</h3>
+      <div class="form-group">
+        <label>Dipendente</label>
+        <input type="text" id="mUser" placeholder="Nome e Cognome" value="Mario Rossi">
+      </div>
+      <div class="form-group">
+        <label>Postazione</label>
+        <select id="mSpot"></select>
+      </div>
+      <div class="form-group">
+        <label>Durata Prevista (ore)</label>
+        <select id="mDuration">
+          <option value="1">1 ora</option>
+          <option value="2" selected>2 ore</option>
+          <option value="3">3 ore</option>
+          <option value="4">4 ore (max)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tipo Veicolo</label>
+        <select id="mType">
+          <option>BEV (100% elettrica)</option>
+          <option>PHEV (Ibrida plug-in)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal()">Annulla</button>
+        <button class="btn btn-primary" onclick="startSession()">Avvia</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Notifica</div>
+
+  <script>
+    const TOTAL_SPOTS = 8;
+    let spots = [];
+    let queue = [];
+    let history = [];
+    let filter = 'all';
+
+    function init() {
+      for (let i = 1; i <= TOTAL_SPOTS; i++) {
+        spots.push({ id: i, status: 'free', user: null, start: null, end: null, type: null, duration: 0 });
+      }
+      startDemoSession(1, 'Mario Rossi', 2, 'BEV');
+      startDemoSession(3, 'Laura Bianchi', 3, 'PHEV');
+      startDemoSession(6, 'Giuseppe Verdi', 1, 'BEV');
+      queue.push({ name: 'Anna Neri', time: Date.now() - 1800000, type: 'BEV' });
+      queue.push({ name: 'Luca Gialli', time: Date.now() - 600000, type: 'PHEV' });
+      updateUI();
+      setInterval(tick, 30000);
+      setInterval(updateClock, 1000);
+      updateClock();
+    }
+
+    function startDemoSession(id, user, dur, type) {
+      const s = spots[id-1];
+      s.status = 'charging';
+      s.user = user;
+      s.start = Date.now() - (dur * 0.6 * 3600000);
+      s.end = s.start + dur * 3600000;
+      s.type = type;
+      s.duration = dur;
+    }
+
+    function tick() {
+      const now = Date.now();
+      let changed = false;
+      spots.forEach(s => {
+        if (s.status === 'charging' && s.end && now >= s.end) {
+          history.unshift({ spot: s.id, user: s.user, start: s.start, end: now, type: s.type });
+          s.status = 'free';
+          s.user = null; s.start = null; s.end = null; s.type = null; s.duration = 0;
+          changed = true;
+          showToast('⚡ Postazione ' + s.id + ' liberata!');
+          if (queue.length > 0) {
+            const next = queue.shift();
+            setTimeout(() => showToast('📢 ' + next.name + ', è il tuo turno!'), 500);
+          }
+        }
+      });
+      if (changed) updateUI();
+    }
+
+    function updateUI() {
+      renderSpots();
+      renderQueue();
+      renderHistory();
+      updateStats();
+    }
+
+    function renderSpots() {
+      const grid = document.getElementById('spotGrid');
+      grid.innerHTML = '';
+      spots.forEach(s => {
+        if (filter !== 'all' && s.status !== filter) return;
+        const div = document.createElement('div');
+        div.className = 'spot ' + s.status;
+        const pct = s.status === 'charging' && s.end ? Math.round(((Date.now()-s.start)/(s.end-s.start))*100) : 0;
+        div.innerHTML = '<div class="spot-id">Posto ' + s.id + '</div><div class="spot-status ' + s.status + '">' + (s.status === 'free' ? 'Libero' : s.status === 'charging' ? 'In Ricarica' : 'Occupato') + '</div>' + (s.user ? '<div class="spot-user">' + s.user + '</div>' : '') + (s.status === 'charging' ? '<div class="spot-time">' + Math.max(0, Math.ceil((s.end-Date.now())/60000)) + ' min rim.</div><div class="progress-bar"><div class="fill" style="width:' + pct + '%"></div></div>' : '');
+        div.onclick = () => { if (s.status === 'free') { openModal(s.id); } else if (s.status === 'charging') { if (confirm('Terminare sessione?')) endSession(s.id); } };
+        grid.appendChild(div);
+      });
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queueList');
+      if (!queue.length) { list.innerHTML = '<div class="empty-state">Nessuno in attesa</div>'; return; }
+      list.innerHTML = '';
+      queue.forEach((q, i) => {
+        const wait = Math.floor((Date.now() - q.time) / 60000);
+        const div = document.createElement('div');
+        div.className = 'queue-item';
+        div.innerHTML = '<div class="avatar">' + q.name.split(' ').map(n=>n[0]).join('') + '</div><div class="info"><div class="name">' + q.name + '</div><div class="meta">' + q.type + ' · In attesa da ' + wait + ' min</div></div><div class="wait">#' + (i+1) + '</div>';
+        list.appendChild(div);
+      });
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (!history.length) { list.innerHTML = '<div class="empty-state">Nessuna sessione registrata</div>'; return; }
+      list.innerHTML = '';
+      history.slice(0, 20).forEach(h => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        const dur = Math.round((h.end - h.start) / 3600000 * 10) / 10;
+        div.innerHTML = '<span><strong>Posto ' + h.spot + '</strong> · ' + h.user + ' · ' + h.type + ' · ' + dur + 'h</span><span class="time">' + new Date(h.end).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}) + '</span>';
+        list.appendChild(div);
+      });
+    }
+
+    function updateStats() {
+      const free = spots.filter(s => s.status === 'free').length;
+      const charging = spots.filter(s => s.status === 'charging').length;
+      document.getElementById('statFree').textContent = free;
+      document.getElementById('statCharging').textContent = charging;
+      document.getElementById('statQueue').textContent = queue.length;
+      const eff = Math.round((charging / TOTAL_SPOTS) * 100);
+      document.getElementById('statEff').textContent = eff + '%';
+    }
+
+    function filterSpots(f) { filter = f; renderSpots(); }
+
+    function openModal(spotId) {
+      const sel = document.getElementById('mSpot');
+      sel.innerHTML = '';
+      spots.filter(s => s.status === 'free').forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = 'Posto ' + s.id;
+        if (spotId && s.id === spotId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      if (!sel.options.length) { showToast('❌ Nessuna postazione libera!'); return; }
+      document.getElementById('modal').classList.add('active');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+    function startSession() {
+      const user = document.getElementById('mUser').value.trim();
+      const spotId = parseInt(document.getElementById('mSpot').value);
+      const dur = parseInt(document.getElementById('mDuration').value);
+      const type = document.getElementById('mType').value;
+      if (!user) { showToast('Inserisci il nome!'); return; }
+      const s = spots[spotId-1];
+      s.status = 'charging';
+      s.user = user;
+      s.start = Date.now();
+      s.end = Date.now() + dur * 3600000;
+      s.type = type;
+      s.duration = dur;
+      closeModal();
+      updateUI();
+      showToast('✅ Sessione avviata al Posto ' + spotId);
+    }
+
+    function endSession(id) {
+      const s = spots[id-1];
+      history.unshift({ spot: s.id, user: s.user, start: s.start, end: Date.now(), type: s.type });
+      s.status = 'free';
+      s.user = null; s.start = null; s.end = null; s.type = null; s.duration = 0;
+      updateUI();
+      showToast('🔓 Posto ' + id + ' liberato');
+      if (queue.length > 0) {
+        const next = queue.shift();
+        setTimeout(() => showToast('📢 ' + next.name + ', è il tuo turno!'), 500);
+        updateUI();
+      }
+    }
+
+    function addToQueue() {
+      const name = prompt('Nome dipendente:');
+      if (!name) return;
+      const type = confirm('Veicolo 100% elettrico (BEV)?\n(Cancella per PHEV)') ? 'BEV' : 'PHEV';
+      queue.push({ name, time: Date.now(), type });
+      updateUI();
+      showToast(name + ' aggiunto alla coda');
+    }
+
+    function clearHistory() { if (confirm('Svuotare cronologia?')) { history = []; updateUI(); } }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function updateClock() {
+      document.getElementById('liveTime').textContent = new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
+    }
+
+    init();
+  </script>
+</body>
+</html>
